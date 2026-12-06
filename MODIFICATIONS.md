@@ -6,7 +6,7 @@ is available at <https://github.com/streetpea/chiaki-ng>.
 
 ## Branding
 
-- `android/app/build.gradle`: application id `app.anomaly.remoteplay`, version 1.2.0,
+- `android/app/build.gradle`: application id `app.anomaly.remoteplay`, version 1.10.0,
   arm64-v8a and armeabi-v7a, local signing.
 - `android/settings.gradle`: project name `Anomaly`.
 - `android/app/src/main/res/values/strings.xml`: app name and main title.
@@ -140,6 +140,125 @@ These only affect the build environment; streaming behavior is unchanged.
 
 - PSN holepunch / internet Remote Play (the desktop Chiaki-ng feature). The Android JNI
   and UI do not expose it in this build.
+
+## v1.4.0 — latency
+
+- `video-decoder.c`: request MediaCodec's `low-latency` path when configuring the
+  decoder. Unsupported codecs ignore the key; devices that honour it stop holding an
+  extra frame before rendering.
+- `StreamActivity.kt`: throttle rumble. The previous observer called `cancel()` and
+  restarted a one-second vibration on every rumble packet (up to 60 times per second) on
+  the main thread, which is also the thread that dispatches controller key/motion events.
+  Rumble is now only re-issued when the amplitude changes by 8/255 or after 400 ms.
+  This removes a source of input hitching without changing the feel of the rumble.
+
+Controller input itself was already event-driven: `StreamInput` calls
+`session.setControllerState()` directly from `dispatchKeyEvent` and
+`onGenericMotionEvent`, so no polling change was needed.
+
+## v1.4.1 — startup crash fix
+
+`libchiaki-jni.so` declares `liboboe.so` as a required shared library. A clean build
+does not copy the prefab Oboe library into the APK (1.3.0 only had it as a leftover build
+artifact), so `System.loadLibrary` failed at startup and the app closed immediately.
+
+Fixed by checking the stripped Oboe library into
+`android/app/src/main/jniLibs/<abi>/liboboe.so` for `arm64-v8a` and `armeabi-v7a`. These
+are byte-identical to the files in the working 1.3.0 APK. Every ELF dependency of the
+packaged libraries is now present in the APK for both ABIs.
+
+## v1.5.0 — display-off survival and input overhead
+
+- `StreamActivity.kt`: when `onPause()` happens because the display is not interactive
+  (`PowerManager.isInteractive` false), the session is left running. Backgrounding the
+  app with the screen on still pauses it. `FLAG_KEEP_SCREEN_ON` is also applied to the
+  window in addition to the layout's `keepScreenOn`.
+- `chiaki-jni.c` / `Chiaki.kt`: expose `chiaki_session_request_idr` as
+  `ChiakiNative.sessionRequestIdr`. `StreamSession.attachToSurfaceView` calls it whenever
+  the surface is (re)attached, so video resumes with a keyframe after the display returns
+  instead of waiting for one or showing corruption.
+- `StreamInput.kt`: cache `motionEnabled` once and only perform the display-rotation
+  correction when motion controls are enabled. This removes a `WINDOW_SERVICE` lookup and
+  `defaultDisplay.rotation` query from every controller event for gamepad-only use.
+
+## v1.6.0 — automatic landscape
+
+- `preferences.xml` / `strings.xml` / `Preferences.kt`: new General switch
+  `stream_auto_landscape` ("Landscape when streaming"), default on.
+- `StreamActivity.kt`: when the switch is on, `onCreate` sets
+  `requestedOrientation = SCREEN_ORIENTATION_SENSOR_LANDSCAPE`. The activity already lists
+  `orientation|screenSize` in `configChanges`, so this does not recreate it and the user
+  can flip between the two landscape sides.
+
+## v1.7.0 — remote-play diagnostics
+
+- `manualconsole/RemotePlayProbe.kt`: sends the Chiaki SRCH discovery packet
+  (`device-discovery-protocol-version:00030010`) to the entered host on UDP 9302, with a
+  3 s timeout, and parses `host-name` / `host-type` from the reply.
+- `EditManualConsoleActivity` + `activity_edit_manual.xml` + strings: **Test connection**
+  button, result line, and a hint listing the ports to forward (UDP 9295-9299 and 9302).
+  The field also accepts a pasted URL, whose scheme and trailing slash are stripped.
+- `LaunchAnimationView`: duration 2600 ms -> 2100 ms.
+
+## v1.7.1 — Bluetooth audio
+
+- `audio-output.cpp`: the output used to request an exclusive low-latency Oboe stream and
+  only log when that failed, which is what happened on A2DP. It now tries, in order,
+  exclusive low-latency, shared low-latency, and shared default, and uses the first
+  configuration that both opens and starts. Attributes are set to `Usage.Media` /
+  `ContentType.Movie`. A failed open no longer attempts to start a null stream.
+- `AudioOutputCallback::onErrorAfterClose`: on `ErrorDisconnected` (headphones or earbuds
+  connected/removed) an atomic flag is set; `android_chiaki_audio_output_frame` reopens
+  the stream on the new route from the session's audio thread, so the managed stream is
+  never destroyed inside its own callback.
+
+## v1.8.0 — in-app updates
+
+- New `update` package:
+  - `UpdateChecker`: fetches the latest GitHub release, parses tag, notes and the first
+    `.apk` asset, and compares dotted versions.
+  - `UpdateInstaller`: checks `canRequestPackageInstalls`, opens the unknown-sources
+    screen when needed, downloads to `cacheDir/updates`, and hands the file to the system
+    installer through the existing FileProvider.
+  - `UpdateDialogs`: check flow, release-notes dialog, permission dialog, and a
+    non-cancelable download dialog with a horizontal progress bar.
+- `MainActivity`: daily startup check when `auto_check_updates` is on (new preference,
+  default true), tracked with `last_update_check`.
+- `SettingsFragment` / `preferences.xml`: "Check for updates" row and the auto-check
+  switch; `DataStore` maps the new boolean key.
+- Manifest: `REQUEST_INSTALL_PACKAGES`; `filepaths.xml` gains `cache-path updates/`.
+- `MainActivity`: host list item animator set to 220 ms add/move, 180 ms change/remove.
+
+## v1.9.0 — controller mapping and input latency
+
+- **Configurable PS/Home/dock button.** Settings → *Controller PS / dock button* maps the
+  key that pads such as the EASYSMX M20 send for their PS, Home or dock button to any of:
+  PS (default), Options, Share, Touchpad click, L3, R3, L2, R2, Cross, Moon, Box, Pyramid,
+  L1, R1, or nothing. `session/StreamInput.kt` intercepts `KEYCODE_BUTTON_MODE`,
+  `KEYCODE_BUTTON_C`, `KEYCODE_HOME` and `KEYCODE_ASSIST` and substitutes the configured
+  action; `Preferences.DockButton` and the `dock_button` key back the setting. The existing
+  **Controller test** screen shows the raw key code, so the correct button can be confirmed
+  before choosing a mapping.
+- **Allocation-free controller state assembly.** `StreamInput.controllerState` used to
+  build the merged state with two calls to the allocating `ControllerState.or` infix plus a
+  `zip`/`toTypedArray` for every key and motion event. At a 125–250 Hz pad report rate that
+  produced steady garbage and GC jitter on the input path. The merged state is now written
+  into a single reusable instance; the touchpad click bit is still included and the
+  rotation/motion rules are unchanged. The JNI side copies the state synchronously, so the
+  reuse is safe.
+
+## v1.10.0 — icon refresh and final polish
+
+- Replaced the Android launcher resources with the new Anomaly icon set:
+  adaptive background/foreground/monochrome vectors, `mipmap-anydpi-v26`, density PNGs
+  (mdpi–xxxhdpi), round icons, notification icons and a regenerated `atv_banner.png`.
+- `about_message` now takes `%1$s`; `SettingsFragment` passes `BuildConfig.VERSION_NAME`.
+  `build.gradle` enables `buildConfig`, fixing the About dialog being stuck at 1.3.0.
+- `StreamActivity.applySurfaceFrameRate()` calls
+  `Surface.setFrameRate(maxFPS, FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)` on API 30+ from
+  the SurfaceHolder callback, so the display can match the stream's 30/60 fps rate instead
+  of running at the panel maximum. This reduces power use and judder on high-refresh
+  phones.
 
 ## Repository packaging
 

@@ -163,6 +163,11 @@ class StreamActivity : ThemedActivity()
 
 		//viewModel.session.attachToTextureView(textureView)
 		viewModel.session.attachToSurfaceView(binding.surfaceView)
+		binding.surfaceView.holder.addCallback(object: SurfaceHolder.Callback {
+			override fun surfaceCreated(holder: SurfaceHolder) = applySurfaceFrameRate()
+			override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = applySurfaceFrameRate()
+			override fun surfaceDestroyed(holder: SurfaceHolder) {}
+		})
 		viewModel.session.state.observe(this, Observer { this.stateChanged(it) })
 		adjustStreamViewAspect()
 		applyVirtualControlsMode()
@@ -496,6 +501,21 @@ class StreamActivity : ThemedActivity()
 		val videoProfile = viewModel.session.connectInfo.videoProfile
 		binding.aspectRatioLayout.aspectRatio = videoProfile.width.toFloat() / videoProfile.height.toFloat()
 		binding.aspectRatioLayout.mode = TransformMode.fromButton(binding.displayModeToggle.checkedButtonId)
+	}
+
+	private fun applySurfaceFrameRate()
+	{
+		if(Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+			return
+		val surface = binding.surfaceView.holder.surface ?: return
+		if(!surface.isValid)
+			return
+		// Tell the display pipeline the stream's native rate. On 90/120 Hz panels this
+		// lets the system choose a matching display mode instead of redrawing 60 fps
+		// content at the maximum refresh rate, which saves power and avoids judder.
+		surface.setFrameRate(
+			viewModel.session.connectInfo.videoProfile.maxFPS.toFloat(),
+			Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
 	}
 
 	private fun adjustStreamViewAspect() = adjustSurfaceViewAspect()

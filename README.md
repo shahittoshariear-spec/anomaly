@@ -10,7 +10,7 @@ sign-in flow and a controller diagnostic screen added.
 
 - **Download the APK:** [latest release](https://github.com/shahittoshariear-spec/anomaly/releases/latest)
 - **Package:** `app.anomaly.remoteplay`
-- **Version:** 1.3.0
+- **Version:** 1.10.0
 - **Android:** 7.0+ (API 24)
 - **ABIs:** arm64-v8a, armeabi-v7a
 
@@ -22,8 +22,10 @@ sign-in flow and a controller diagnostic screen added.
 - Seven color themes: Electric Violet (default), Anomaly Cyan, Graphite, Emerald, Rust,
   Honey and Lapiz, with a preview grid that switches the app immediately
 - Rename consoles from the card menu
+- Direct settings icon in the app bar and a streamlined, Apple-style Settings screen
 - Stop Remote Play with the back gesture; the session shuts down cleanly with a brief toast
 - Fullscreen toggle in the stream overlay and in Settings
+- Landscape on start, optional
 - Configurable virtual controls: always show, hide when a controller is connected,
   always hide, or ask at the start of each session
 - Animated Anomaly logo transition when a Remote Play session opens, with tap-to-skip
@@ -32,10 +34,13 @@ sign-in flow and a controller diagnostic screen added.
 - Battery-conscious defaults: motion sensors opt-in, 50 Hz sampling when enabled
 - PS5 and PS4 Remote Play on the local network
 - Any standard Android HID gamepad, including Xbox-style pads and the GameSir X5 Lite
+- Configurable PS/Home/dock button for pads such as the EASYSMX M20 (Options, Share,
+  Touchpad click, L1/R1, L2/R2, L3/R3, face buttons, or nothing)
 - In-app PSN sign-in that fills the PSN Account ID during console registration
 - Controller test screen showing live buttons, axes, triggers and ranges
 - Analog sticks and triggers, D-pad, rumble, and controller motion sensors when exposed
 - 1080p / 60 FPS streaming, H.264/H.265 hardware decoding, on-screen touch controls
+- In-app update check and download; new releases install over the existing app
 - Wake-on-LAN for a console in standby
 
 ## Requirements
@@ -47,13 +52,13 @@ sign-in flow and a controller diagnostic screen added.
 
 ## Install
 
-Download `Anomaly-1.3.0.apk` from the [latest release](https://github.com/shahittoshariear-spec/anomaly/releases/latest)
+Download `Anomaly-1.10.0.apk` from the [latest release](https://github.com/shahittoshariear-spec/anomaly/releases/latest)
 and open it on the phone. Allow installation from the browser/file manager when prompted.
 
 Or with ADB:
 
 ```sh
-adb install -r Anomaly-1.3.0.apk
+adb install -r Anomaly-1.10.0.apk
 ```
 
 ## Set up the PS5

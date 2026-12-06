@@ -11,6 +11,7 @@ import androidx.lifecycle.Observer
 import androidx.lifecycle.ViewModelProvider
 import androidx.preference.*
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.metallic.chiaki.BuildConfig
 import com.metallic.chiaki.R
 import com.metallic.chiaki.common.Preferences
 import com.metallic.chiaki.common.ext.viewModelFactory
@@ -172,7 +173,7 @@ class SettingsFragment: PreferenceFragmentCompat(), TitleFragment
 		preferenceScreen.findPreference<Preference>("about")?.setOnPreferenceClickListener {
 			MaterialAlertDialogBuilder(requireContext())
 				.setTitle(R.string.about_title)
-				.setMessage(R.string.about_message)
+				.setMessage(getString(R.string.about_message, BuildConfig.VERSION_NAME))
 				.setPositiveButton(android.R.string.ok, null)
 				.show()
 			true
